@@ -13,6 +13,8 @@ const favoritoRoutes = require('./src/routes/favoritoRoutes');
 const solicitudRoutes = require('./src/routes/solicitudRoutes');
 const otherRoutes = require('./src/routes/otherRoutes');
 const planRoutes = require('./src/routes/planRoutes');
+const estadisticasRoutes = require('./src/routes/estadisticasRoutes');
+const usuarioAdminRoutes = require('./src/routes/usuarioAdminRoutes');
 
 const app = express();
 
@@ -27,6 +29,8 @@ app.use('/api/planes', planRoutes);
 app.use('/api', favoritoRoutes);
 app.use('/api', solicitudRoutes);
 app.use('/api', otherRoutes);
+app.use('/api/estadisticas', estadisticasRoutes);
+app.use('/api/admin/usuarios', usuarioAdminRoutes);
 
 
 // Puerto de ejecución

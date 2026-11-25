@@ -83,6 +83,44 @@ async function cambiarPassword(req, res) {
         return res.status(400).json({ error: error.message });
     }
 }
+async function getMiActividad(req, res) {
+  try {
+    const usuarioId = req.user?.id || req.usuario?.id;
+    if (!usuarioId) {
+      return res.status(401).json({ message: 'Usuario no autenticado.' });
+    }
+
+    const actividad = await authService.getActividadTurista(usuarioId);
+    return res.status(200).json(actividad);
+  } catch (error) {
+    console.error('Error al obtener actividad del turista:', error);
+    return res.status(500).json({ message: 'Error interno al cargar la actividad.' });
+  }
+}
+async function updateMiPerfil(req, res) {
+  try {
+    const usuarioId = req.user?.id || req.usuario?.id;
+    if (!usuarioId) {
+      return res.status(401).json({ message: 'Usuario no autenticado.' });
+    }
+
+    const { nombre, apellido, telefono } = req.body;
+    if (!nombre?.trim() || !apellido?.trim()) {
+      return res.status(400).json({ message: 'Nombre y apellido son obligatorios.' });
+    }
+
+    const usuarioActualizado = await authService.actualizarPerfil(
+      usuarioId,
+      { nombre, apellido, telefono },
+      req.file
+    );
+
+    return res.status(200).json({ usuario: usuarioActualizado });
+  } catch (error) {
+    console.error('Error al actualizar perfil:', error);
+    return res.status(500).json({ message: 'Error interno al actualizar el perfil.' });
+  }
+}
 
 module.exports = {
     register,
@@ -90,5 +128,7 @@ module.exports = {
     me,
     obtenerUsuarioPorId,
     actualizarDatos,
-    cambiarPassword
+    cambiarPassword,
+    getMiActividad,
+    updateMiPerfil
 };

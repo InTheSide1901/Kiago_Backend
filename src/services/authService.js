@@ -1,12 +1,23 @@
+const path = require('path');
+const { PutObjectCommand } = require('@aws-sdk/client-s3');
+const { s3Client, BUCKET_NAME } = require('../config/s3');
+const authRepository = require('../repositories/authRepository');
+
+const S3_BUCKET = BUCKET_NAME || 'pruebaubicacion-332625613852-us-east-1-an';
+const S3_REGION = process.env.AWS_REGION || 'us-east-1';
+
+
+
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const authRepository = require('../repositories/authRepository');
 const { JWT_SECRET } = require('../config/s3');
 const { authRepoDuenio, findUserById } = require('../repositories/authRepository');
 
+const FOTO_PERFIL_DEFAULT = 'https://pruebaubicacion-332625613852-us-east-1-an.s3.us-east-1.amazonaws.com/foto_default/Default_pfp.jpg';
+
 async function registrarUsuario(data) {
-    const { nombre, apellido, email, password, telefono, rol_id } = data;
-    
+    const { nombre, apellido, email, password, telefono, rol_id, foto_perfil } = data;
+
     const usuarioExistente = await authRepository.findUserByEmail(email);
     if (usuarioExistente) {
         throw new Error('CORREO_REGISTRADO');
@@ -14,14 +25,22 @@ async function registrarUsuario(data) {
 
     const salt = await bcrypt.genSalt(10);
     const passwordHash = await bcrypt.hash(password, salt);
-    //const idRol = rol_id || 3; // Rol por defecto: 3 (Turista)
 
-    // Roles : 1(admin) 2(dueño) 3(turista) cualquier otro valor se considera turista.
+    // Roles: 1(admin) 2(dueño) 3(turista) cualquier otro valor se considera turista.
     const rolesValidos = [1, 2, 3];
     const idRol = rolesValidos.includes(Number(rol_id)) ? Number(rol_id) : 3;
-    //.............................................
 
-    const insertId = await authRepository.createUser(idRol, nombre, apellido, email, passwordHash, telefono);
+    const fotoAsignada = (foto_perfil && foto_perfil.trim()) || FOTO_PERFIL_DEFAULT;
+
+    const insertId = await authRepository.createUser(
+        idRol,
+        nombre,
+        apellido,
+        email,
+        passwordHash,
+        telefono,
+        fotoAsignada
+    );
 
     const nuevoUsuario = {
         id: insertId,
@@ -29,7 +48,8 @@ async function registrarUsuario(data) {
         nombre,
         apellido,
         email,
-        telefono: telefono || null
+        telefono: telefono || null,
+        foto_perfil: fotoAsignada
     };
 
     const token = jwt.sign(
@@ -105,12 +125,43 @@ async function cambiarPassword(id, { passActual, passNueva }) {
     await authRepoDuenio.actualizarPassword(id, nuevoHash);
     return { mensaje: 'Contraseña actualizada correctamente.' };
 }
+async function getActividadTurista(usuarioId) {
+  return authRepository.obtenerActividadTurista(usuarioId);
+}
+async function actualizarPerfil(usuarioId, datos, file) {
+  const payload = {
+    nombre: datos.nombre?.trim(),
+    apellido: datos.apellido?.trim(),
+    telefono:
+      datos.telefono === undefined
+        ? undefined
+        : String(datos.telefono).trim() || null,
+  };
 
+  if (file) {
+    const ext = path.extname(file.originalname || '').toLowerCase() || '.jpg';
+    const key = `perfiles/usuario-${usuarioId}-${Date.now()}${ext}`;
+
+    await s3Client.send(
+      new PutObjectCommand({
+        Bucket: S3_BUCKET,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype || 'image/jpeg',
+      })
+    );
+
+    payload.fotoPerfil = `https://${S3_BUCKET}.s3.${S3_REGION}.amazonaws.com/${key}`;
+  }
+
+  return authRepository.actualizarPerfilUsuario(usuarioId, payload);
+}
 module.exports = {
     registrarUsuario,
     loginUsuario,
     obtenerPerfil,
     actualizarPerfil,
     cambiarPassword,
+    getActividadTurista,
     authRepoDuenio
 };
